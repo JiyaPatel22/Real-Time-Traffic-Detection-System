@@ -78,7 +78,9 @@ def allowed_file(filename: str) -> bool:
 def index():
     return render_template("index.html")
 
-
+@app.get("/analytics")
+def analytics_page():
+    return render_template("analytics.html") 
 # ─────────────────────────────────────────────────────────────────────────────
 # Route: POST /predict — single image detection
 # ─────────────────────────────────────────────────────────────────────────────
@@ -313,6 +315,14 @@ def stream_status():
     """Return whether the webcam stream is currently active."""
     return jsonify({"streaming": is_streaming()})
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Route: GET /analytics — Serve analytics frontend page
+# Add this block AFTER the existing @app.get("/") route in app.py
+# ─────────────────────────────────────────────────────────────────────────────
+
+# @app.get("/analytics")
+# def analytics_page():
+#     return render_template("analytics.html")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Route: POST /predict_video — uploaded video file detection

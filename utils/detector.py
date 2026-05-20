@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 _model = None
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "..", "model", "best.pt")
-CONFIDENCE_THRESHOLD = 0.4
+CONFIDENCE_THRESHOLD = 0.15
 ALLOWED_CLASSES = {"person", "bicycle", "car", "bus", "motorbike", "traffic light"}
 
 
@@ -67,7 +67,7 @@ def detect(image: np.ndarray,
     try:
         from utils.metrics import track_inference
         with track_inference():
-            results = model(image, verbose=False)[0]
+            results = model(image, conf=0.15, imgsz=640, verbose=False)[0]
     except Exception as e:
         from utils.metrics import record_error
         record_error("inference")
@@ -77,6 +77,7 @@ def detect(image: np.ndarray,
     detections = []
     for box in results.boxes:
         conf = float(box.conf[0])
+        
         if conf < CONFIDENCE_THRESHOLD:
             continue
         cls_id = int(box.cls[0])
@@ -101,3 +102,4 @@ def detect(image: np.ndarray,
         logger.warning(f"[detector] DB save skipped: {e}")
 
     return detections
+

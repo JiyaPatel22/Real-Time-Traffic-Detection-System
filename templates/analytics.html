@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics — TrafficSense AI</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ── Design tokens (match existing dark theme) ─────────────────── */
+    :root {
+      --bg-base:      #0d1117;
+      --bg-card:      #161b22;
+      --bg-card2:     #1c2333;
+      --border:       #30363d;
+      --text-primary: #e6edf3;
+      --text-muted:   #7d8590;
+      --accent-cyan:  #00d4ff;
+      --accent-green: #3fb950;
+      --accent-red:   #f85149;
+      --accent-purple:#a371f7;
+      --accent-orange:#ffa657;
+      --accent-yellow:#e3b341;
+      --radius:       12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ───────────────────────────────────────────────────── */
+    .sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 0;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 100;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .brand-name { font-weight: 700; font-size: 15px; }
+    .brand-ver  { font-size: 11px; color: var(--text-muted); }
+
+    .nav-section {
+      padding: 8px 12px 4px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      margin: 1px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text-muted);
+      text-decoration: none;
+      transition: background .15s, color .15s;
+    }
+
+    .nav-item:hover { background: var(--bg-card2); color: var(--text-primary); }
+    .nav-item.active {
+      background: rgba(0, 212, 255, .12);
+      color: var(--accent-cyan);
+      border-left: 2px solid var(--accent-cyan);
+      margin-left: 6px;
+      padding-left: 22px;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      background: var(--accent-red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .sys-stat {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 2px 0;
+      color: var(--text-muted);
+    }
+
+    .sys-stat span:last-child { color: var(--accent-cyan); }
+    .sys-stat .green { color: var(--accent-green) !important; }
+
+    .btn-signout {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px;
+      background: rgba(248, 81, 73, .15);
+      border: 1px solid rgba(248, 81, 73, .4);
+      border-radius: 6px;
+      color: var(--accent-red);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-signout:hover { background: rgba(248, 81, 73, .25); }
+
+    /* ── Main content ──────────────────────────────────────────────── */
+    .main {
+      margin-left: 240px;
+      flex: 1;
+      padding: 28px 28px 40px;
+      min-width: 0;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .page-title { font-size: 22px; font-weight: 700; }
+
+    .page-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    .btn {
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: var(--accent-cyan); color: #000; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    /* ── Stat cards ────────────────────────────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+    }
+
+    .stat-card.cyan::before  { background: var(--accent-cyan); }
+    .stat-card.green::before { background: var(--accent-green); }
+    .stat-card.red::before   { background: var(--accent-red); }
+    .stat-card.purple::before{ background: var(--accent-purple); }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .stat-card.cyan   .stat-value { color: var(--accent-cyan); }
+    .stat-card.green  .stat-value { color: var(--accent-green); }
+    .stat-card.red    .stat-value { color: var(--accent-red); }
+    .stat-card.purple .stat-value { color: var(--accent-purple); }
+
+    .stat-sub { font-size: 12px; color: var(--text-muted); }
+
+    .stat-icon {
+      position: absolute;
+      top: 16px; right: 16px;
+      font-size: 22px;
+      opacity: .4;
+    }
+
+    /* ── Chart cards ───────────────────────────────────────────────── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .chart-card.full { grid-column: 1 / -1; }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .chart-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .chart-title-icon { font-size: 16px; }
+
+    .chart-meta { font-size: 11px; color: var(--text-muted); }
+
+    .chart-body {
+      position: relative;
+      height: 280px;
+    }
+
+    .chart-body.short { height: 220px; }
+
+    /* ── Empty / loading state ─────────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 8px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .empty-state .spin {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent-cyan);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Detection table ───────────────────────────────────────────── */
+    .det-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .det-table th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .det-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      vertical-align: middle;
+    }
+
+    .det-table tr:last-child td { border-bottom: none; }
+    .det-table tr:hover td { background: rgba(255,255,255,.02); }
+
+    .label-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .pill-car       { background: rgba(0,212,255,.15);  color: var(--accent-cyan);   }
+    .pill-bus       { background: rgba(163,113,247,.15); color: var(--accent-purple); }
+    .pill-motorbike { background: rgba(255,166,87,.15);  color: var(--accent-orange); }
+    .pill-person    { background: rgba(227,179,65,.15);  color: var(--accent-yellow); }
+    .pill-bicycle   { background: rgba(63,185,80,.15);   color: var(--accent-green);  }
+    .pill-truck     { background: rgba(248,81,73,.15);   color: var(--accent-red);    }
+
+    .conf-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conf-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .conf-bar-fill { height: 100%; background: var(--accent-cyan); border-radius: 2px; }
+
+    /* ── Refresh button ────────────────────────────────────────────── */
+    .refresh-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .refresh-btn:hover { color: var(--text-primary); border-color: var(--accent-cyan); }
+    .refresh-btn.loading .icon { animation: spin .8s linear infinite; }
+
+    /* ── Vehicle mix donut ─────────────────────────────────────────── */
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .donut-chart { flex: 0 0 auto; }
+
+    .donut-legend { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .legend-label { display: flex; align-items: center; gap: 8px; }
+
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-count { color: var(--text-muted); font-size: 11px; }
+
+    /* ── Error banner ──────────────────────────────────────────────── */
+    .error-banner {
+      background: rgba(248,81,73,.12);
+      border: 1px solid rgba(248,81,73,.3);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--accent-red);
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    /* ── Responsive ────────────────────────────────────────────────── */
+    @media (max-width: 1100px) {
+      .stat-grid { grid-template-columns: repeat(2,1fr); }
+    }
+
+    @media (max-width: 780px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .chart-grid { grid-template-columns: 1fr; }
+      .stat-grid { grid-template-columns: repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     SIDEBAR  (matches existing app sidebar)
+══════════════════════════════════════════════ -->
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">🚦</div>
+    <div>
+      <div class="brand-name">TrafficSense AI</div>
+      <div class="brand-ver">V2.4.1</div>
+    </div>
+  </div>
+
+  <div class="nav-section">Main</div>
+  <a href="/" class="nav-item">📊 Dashboard</a>
+  <a href="/live" class="nav-item">📡 Live Feed <span class="nav-badge">5</span></a>
+  <a href="/analytics" class="nav-item active">📈 Analytics</a>
+  <a href="/reports" class="nav-item">📄 Reports</a>
+  <a href="/zones" class="nav-item">🗺️ Zones</a>
+
+  <div class="nav-section">System</div>
+  <a href="/alerts" class="nav-item">🔔 Alerts <span class="nav-badge">3</span></a>
+  <a href="/settings" class="nav-item">⚙️ Settings</a>
+
+  <div class="sidebar-footer">
+    <div class="sys-stat"><span>AI Model</span><span>YOLOv8</span></div>
+    <div class="sys-stat"><span>Inference</span><span id="inf-time">— ms</span></div>
+    <div class="sys-stat"><span>FPS</span><span id="fps-val">0 FPS</span></div>
+    <div class="sys-stat"><span>Database</span><span class="green" id="db-status">Connected</span></div>
+    <div class="sys-stat"><span>Uptime</span><span id="uptime">—</span></div>
+    <button class="btn-signout">🔴 Sign Out</button>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════════ -->
+<main class="main">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">📈 Analytics</div>
+      <div class="page-subtitle" id="page-subtitle">Loading session data…</div>
+    </div>
+    <div class="header-actions">
+      <button class="refresh-btn" id="refresh-btn" onclick="loadAll()">
+        <span class="icon">🔄</span> Refresh
+      </button>
+      <button class="btn btn-ghost" onclick="exportCSV()">⬇ Export CSV</button>
+    </div>
+  </div>
+
+  <div class="error-banner" id="error-banner"></div>
+
+  <!-- Stat cards -->
+  <div class="stat-grid">
+    <div class="stat-card cyan">
+      <div class="stat-icon">🚗</div>
+      <div class="stat-label">Total Detections</div>
+      <div class="stat-value" id="s-total">—</div>
+      <div class="stat-sub">Across all sessions</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">🏆</div>
+      <div class="stat-label">Most Common</div>
+      <div class="stat-value" id="s-common" style="font-size:22px;padding-top:6px">—</div>
+      <div class="stat-sub" id="s-common-count">—</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon">🏷</div>
+      <div class="stat-label">Vehicle Classes</div>
+      <div class="stat-value" id="s-classes">—</div>
+      <div class="stat-sub">Detected types</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-icon">⏱</div>
+      <div class="stat-label">Peak Hour</div>
+      <div class="stat-value" id="s-peak" style="font-size:22px;padding-top:6px">—</div>
+      <div class="stat-sub" id="s-peak-sub">Busiest hour of day</div>
+    </div>
+  </div>
+
+  <!-- Charts row 1 -->
+  <div class="chart-grid">
+
+    <!-- Vehicle class distribution bar -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">
+          <span class="chart-title-icon">📊</span>
+          Vehicle Class Distribution
+        </div>
+        <div class="chart-meta" id="dist-meta">Session total</div>
+      </div>
+      <div class="chart-body" id="dist-wrap">
+        <div class="empty-state" id="dist-empty"><div class="spin"></div><span>Loading…</span></div>
+        <canvas id="distChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+    <!-- Vehicle mix donut -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">
+          <span class="chart-title-icon">🥧</span>
+          Vehicle Mix
+        </div>
+        <div class="chart-meta" id="mix-meta">Session total</div>
+      </div>
+      <div class="chart-body" id="mix-wrap">
+        <div class="empty-state" id="mix-empty"><div class="spin"></div><span>Loading…</span></div>
+        <canvas id="mixChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Charts row 2 -->
+  <div class="chart-grid">
+
+    <!-- Peak-hour traffic -->
+    <div class="chart-card full">
+      <div class="chart-header">
+        <div class="chart-title">
+          <span class="chart-title-icon">⏰</span>
+          Peak Hour Traffic (Detections by Hour)
+        </div>
+        <div class="chart-meta" id="peak-meta">Hourly breakdown</div>
+      </div>
+      <div class="chart-body" id="peak-wrap">
+        <div class="empty-state" id="peak-empty"><div class="spin"></div><span>Loading…</span></div>
+        <canvas id="peakChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Charts row 3 -->
+  <div class="chart-grid">
+
+    <!-- Cumulative detections timeline -->
+    <div class="chart-card full">
+      <div class="chart-header">
+        <div class="chart-title">
+          <span class="chart-title-icon">📉</span>
+          Cumulative Detections (Session Timeline)
+        </div>
+        <div class="chart-meta" id="cum-meta">Total objects over time</div>
+      </div>
+      <div class="chart-body" id="cum-wrap">
+        <div class="empty-state" id="cum-empty"><div class="spin"></div><span>Loading…</span></div>
+        <canvas id="cumChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Recent detections table -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div class="chart-title">
+        <span class="chart-title-icon">🗂</span>
+        Recent Detection Records
+      </div>
+      <div class="chart-meta" id="table-meta">Last 50 records</div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="det-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp</th>
+            <th>Source</th>
+            <th>Label</th>
+            <th>Confidence</th>
+            <th>Count</th>
+          </tr>
+        </thead>
+        <tbody id="det-tbody">
+          <tr><td colspan="6"><div class="empty-state" style="height:80px"><div class="spin"></div><span>Loading…</span></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   CONFIG — adjust BASE_URL if your Flask server runs elsewhere
+═══════════════════════════════════════════════════════════════════ */
+const BASE_URL = '';   // empty = same origin
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUTH — read JWT from localStorage (set by login / dashboard)
+═══════════════════════════════════════════════════════════════════ */
+function authHeaders() {
+  const token = localStorage.getItem('token') || '';
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PALETTE
+═══════════════════════════════════════════════════════════════════ */
+const COLORS = {
+  car:        '#00d4ff',
+  bus:        '#a371f7',
+  motorbike:  '#ffa657',
+  person:     '#e3b341',
+  bicycle:    '#3fb950',
+  truck:      '#f85149',
+  default:    '#8b949e',
+};
+
+function colorFor(label) {
+  return COLORS[label?.toLowerCase()] ?? COLORS.default;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CHART INSTANCES (kept so we can destroy before recreating)
+═══════════════════════════════════════════════════════════════════ */
+const charts = {};
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+/* ─── Common Chart.js defaults ─── */
+Chart.defaults.color = '#7d8590';
+Chart.defaults.borderColor = '#30363d';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+
+/* ═══════════════════════════════════════════════════════════════════
+   SHOW / HIDE helpers
+═══════════════════════════════════════════════════════════════════ */
+function showCanvas(canvasId, emptyId) {
+  document.getElementById(canvasId).style.display = 'block';
+  document.getElementById(emptyId).style.display  = 'none';
+}
+
+function showEmpty(canvasId, emptyId, msg = 'No data yet') {
+  document.getElementById(canvasId).style.display = 'none';
+  const el = document.getElementById(emptyId);
+  el.style.display = 'flex';
+  el.innerHTML = `<span style="color:var(--text-muted);font-size:13px">${msg}</span>`;
+}
+
+function showError(msg) {
+  const b = document.getElementById('error-banner');
+  b.style.display = 'block';
+  b.textContent = '⚠ ' + msg;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   API FETCHERS
+═══════════════════════════════════════════════════════════════════ */
+async function api(path) {
+  const res = await fetch(BASE_URL + path, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`${path} → ${res.status}`);
+  return res.json();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   1. TRAFFIC ANALYTICS  →  class distribution + vehicle mix
+═══════════════════════════════════════════════════════════════════ */
+async function loadTrafficAnalytics() {
+  let data;
+  try {
+    data = await api('/analytics/traffic');
+  } catch(e) {
+    showEmpty('distChart','dist-empty','Could not load traffic data');
+    showEmpty('mixChart','mix-empty','Could not load traffic data');
+    throw e;
+  }
+
+  /* data = { "car": 342, "bus": 45, ... } */
+  const labels  = Object.keys(data);
+  const values  = Object.values(data);
+  const total   = values.reduce((a,b) => a+b, 0);
+  const bgColors = labels.map(colorFor);
+
+  if (!total) {
+    showEmpty('distChart','dist-empty','No detections stored yet');
+    showEmpty('mixChart','mix-empty','No detections stored yet');
+    return { labels, values, total };
+  }
+
+  /* ── Stat cards ── */
+  document.getElementById('s-total').textContent = total.toLocaleString();
+  document.getElementById('s-classes').textContent = labels.length;
+
+  const maxIdx = values.indexOf(Math.max(...values));
+  document.getElementById('s-common').textContent = labels[maxIdx] ?? '—';
+  document.getElementById('s-common-count').textContent =
+    `${values[maxIdx]?.toLocaleString() ?? 0} detected`;
+
+  document.getElementById('dist-meta').textContent = `${total.toLocaleString()} total objects`;
+  document.getElementById('mix-meta').textContent  = `${labels.length} classes`;
+
+  /* ── Bar chart ── */
+  showCanvas('distChart', 'dist-empty');
+  destroyChart('dist');
+  charts['dist'] = new Chart(document.getElementById('distChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Detections',
+        data: values,
+        backgroundColor: bgColors.map(c => c + '33'),
+        borderColor: bgColors,
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#30363d' } },
+        y: { grid: { color: '#30363d' }, beginAtZero: true }
+      }
+    }
+  });
+
+  /* ── Donut chart ── */
+  showCanvas('mixChart', 'mix-empty');
+  destroyChart('mix');
+  charts['mix'] = new Chart(document.getElementById('mixChart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: bgColors.map(c => c + '55'),
+        borderColor: bgColors,
+        borderWidth: 2,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { boxWidth: 12, padding: 14, font: { size: 12 } }
+        }
+      }
+    }
+  });
+
+  return { labels, values, total };
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   2. PEAK TIMES  →  bar chart by hour
+═══════════════════════════════════════════════════════════════════ */
+async function loadPeakTimes() {
+  let data;
+  try {
+    data = await api('/analytics/peak-time');
+  } catch(e) {
+    showEmpty('peakChart','peak-empty','Could not load peak-time data');
+    throw e;
+  }
+
+  /* data = [{ hour: 8, total_objects: 1240, frame_count: 310 }, ...] */
+  if (!data.length) {
+    showEmpty('peakChart','peak-empty','No peak-time data yet');
+    return;
+  }
+
+  /* Sort by hour for display */
+  const sorted = [...data].sort((a,b) => a.hour - b.hour);
+  const labels  = sorted.map(d => `${String(d.hour).padStart(2,'0')}:00`);
+  const values  = sorted.map(d => d.total_objects);
+
+  /* peak stat card */
+  const busiest = data.reduce((a,b) => b.total_objects > a.total_objects ? b : a, data[0]);
+  document.getElementById('s-peak').textContent =
+    `${String(busiest.hour).padStart(2,'0')}:00`;
+  document.getElementById('s-peak-sub').textContent =
+    `${busiest.total_objects.toLocaleString()} objects`;
+
+  document.getElementById('peak-meta').textContent =
+    `Peak: ${String(busiest.hour).padStart(2,'0')}:00 (${busiest.total_objects.toLocaleString()} objects)`;
+
+  showCanvas('peakChart','peak-empty');
+  destroyChart('peak');
+  charts['peak'] = new Chart(document.getElementById('peakChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Total Objects',
+        data: values,
+        backgroundColor: values.map((v,i) =>
+          sorted[i].hour === busiest.hour ? 'rgba(0,212,255,.5)' : 'rgba(0,212,255,.15)'
+        ),
+        borderColor: '#00d4ff',
+        borderWidth: 2,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#30363d' } },
+        y: { grid: { color: '#30363d' }, beginAtZero: true,
+             title: { display: true, text: 'Objects Detected', color: '#7d8590' } }
+      }
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   3. RECENT DETECTIONS  →  cumulative line chart + table
+═══════════════════════════════════════════════════════════════════ */
+async function loadDetections() {
+  let data;
+  try {
+    data = await api('/detections?limit=50');
+  } catch(e) {
+    showEmpty('cumChart','cum-empty','Could not load detection records');
+    document.getElementById('det-tbody').innerHTML =
+      `<tr><td colspan="6" style="color:var(--text-muted);text-align:center;padding:24px">Failed to load</td></tr>`;
+    throw e;
+  }
+
+  if (!data.length) {
+    showEmpty('cumChart','cum-empty','No detection records yet — analyse an image on the Dashboard');
+    document.getElementById('det-tbody').innerHTML =
+      `<tr><td colspan="6" style="color:var(--text-muted);text-align:center;padding:24px">No records found</td></tr>`;
+    return;
+  }
+
+  /* ── Cumulative line chart ── */
+  const sorted = [...data].sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const timeLabels = sorted.map(d => {
+    const dt = new Date(d.timestamp);
+    return `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+  });
+
+  let cumulative = 0;
+  const cumValues = sorted.map(d => { cumulative += (d.total_objects ?? 0); return cumulative; });
+
+  document.getElementById('cum-meta').textContent =
+    `${data.length} records · ${cumulative.toLocaleString()} total objects`;
+
+  showCanvas('cumChart','cum-empty');
+  destroyChart('cum');
+  charts['cum'] = new Chart(document.getElementById('cumChart'), {
+    type: 'line',
+    data: {
+      labels: timeLabels,
+      datasets: [{
+        label: 'Total Objects',
+        data: cumValues,
+        borderColor: '#00d4ff',
+        backgroundColor: 'rgba(0,212,255,.08)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        pointBackgroundColor: '#00d4ff',
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#30363d' }, ticks: { maxTicksLimit: 12 } },
+        y: { grid: { color: '#30363d' }, beginAtZero: true }
+      }
+    }
+  });
+
+  /* ── Table ── */
+  document.getElementById('table-meta').textContent = `${data.length} records`;
+
+  const tbody = document.getElementById('det-tbody');
+  tbody.innerHTML = '';
+
+  data.slice(0, 50).forEach((rec, i) => {
+    const dets = rec.detections ?? [];
+    /* group by label */
+    const grouped = {};
+    dets.forEach(d => {
+      if (!grouped[d.label]) grouped[d.label] = { count: 0, confSum: 0 };
+      grouped[d.label].count++;
+      grouped[d.label].confSum += d.confidence ?? 0;
+    });
+
+    const ts   = rec.timestamp ? new Date(rec.timestamp).toLocaleString() : '—';
+    const src  = rec.source ?? '—';
+    const total = rec.total_objects ?? dets.length;
+
+    if (!Object.keys(grouped).length) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:var(--text-muted)">${i+1}</td>
+        <td>${ts}</td>
+        <td><code style="font-size:11px;color:var(--text-muted)">${src}</code></td>
+        <td>—</td>
+        <td>—</td>
+        <td>${total}</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    Object.entries(grouped).forEach(([label, {count, confSum}], j) => {
+      const conf = confSum / count;
+      const pill = `pill-${label.toLowerCase()}`;
+      const pct  = Math.round(conf * 100);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:var(--text-muted)">${j===0 ? i+1 : ''}</td>
+        <td>${j===0 ? ts : ''}</td>
+        <td>${j===0 ? `<code style="font-size:11px;color:var(--text-muted)">${src}</code>` : ''}</td>
+        <td><span class="label-pill ${pill}">${label}</span></td>
+        <td>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar"><div class="conf-bar-fill" style="width:${pct}%"></div></div>
+            <span style="font-size:11px;color:var(--text-muted);min-width:36px">${pct}%</span>
+          </div>
+        </td>
+        <td>${j===0 ? total : count}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EXPORT CSV
+═══════════════════════════════════════════════════════════════════ */
+async function exportCSV() {
+  try {
+    const data = await api('/detections?limit=200');
+    const rows = [['timestamp','source','label','confidence','total_objects']];
+    data.forEach(rec => {
+      (rec.detections ?? []).forEach(d => {
+        rows.push([rec.timestamp, rec.source, d.label, d.confidence?.toFixed(3), rec.total_objects]);
+      });
+      if (!(rec.detections ?? []).length) {
+        rows.push([rec.timestamp, rec.source, '', '', rec.total_objects]);
+      }
+    });
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const a   = document.createElement('a');
+    a.href    = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+    a.download= `traffic_detections_${Date.now()}.csv`;
+    a.click();
+  } catch(e) {
+    showError('Export failed: ' + e.message);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   LOAD ALL
+═══════════════════════════════════════════════════════════════════ */
+async function loadAll() {
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('loading');
+  document.getElementById('error-banner').style.display = 'none';
+
+  try {
+    await Promise.allSettled([
+      loadTrafficAnalytics(),
+      loadPeakTimes(),
+      loadDetections(),
+    ]);
+
+    document.getElementById('page-subtitle').textContent =
+      'Last refreshed: ' + new Date().toLocaleTimeString();
+  } catch(e) {
+    /* individual errors shown inline */
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   UPTIME COUNTER
+═══════════════════════════════════════════════════════════════════ */
+const _start = Date.now();
+setInterval(() => {
+  const s = Math.floor((Date.now()-_start)/1000);
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+  document.getElementById('uptime').textContent =
+    `${h}h ${String(m).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+}, 1000);
+
+/* ═══════════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', loadAll);
+
+/* Auto-refresh every 60 s */
+setInterval(loadAll, 60_000);
+</script>
+</body>
+</html>
